@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#071321"><title>大阪環状線 運転シミュレーター Safari版</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071321;color:#f4f8fc;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;touch-action:manipulation}
+#app{position:relative;width:100vw;height:100dvh;overflow:hidden;background:#9dbdd0}canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{background:#071827eF;border:1px solid #9bbbd0;border-radius:6px;box-shadow:0 2px 9px #0007}
+#info{position:absolute;top:calc(env(safe-area-inset-top) + 6px);left:6px;padding:6px 8px;width:min(174px,35vw);font-size:10px;line-height:1.65}#info b{float:right;font-size:14px}#dist{border-top:1px solid #7893a6;margin-top:3px;padding-top:3px;color:#ffe18b}
+#nextbox{position:absolute;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);padding:5px 9px;text-align:center;min-width:140px;max-width:43vw;font-size:10px}#nextbox strong{display:block;font-size:18px;white-space:nowrap}
+#top{position:absolute;right:6px;top:calc(env(safe-area-inset-top) + 6px);display:flex;gap:4px}
+button{color:white;background:#102b42;border:1px solid #9bb8cb;border-radius:5px;font-weight:650;cursor:pointer}.topbtn{padding:7px 8px;font-size:10px}
+#power,#brakes{position:absolute;top:48%;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px}#power{left:6px}#brakes{right:6px}.cap{font-size:10px;text-shadow:0 1px 3px #000}
+.lever{width:47px;height:37px;font-size:15px;background:#102a40}#brakes .lever{background:#453424}.lever.active{background:#087da0;outline:2px solid #9cecff}#brakes .lever.active{background:#a15e22}#eb{background:#922d40}
+#meter{position:absolute;left:6px;bottom:calc(env(safe-area-inset-bottom) + 6px);width:min(190px,41vw);padding:7px}#speedline{display:flex;justify-content:space-between;align-items:flex-start}#speed{font-size:34px;line-height:1;font-weight:800}#speed small{font-size:11px;font-weight:500}#limit{font-size:10px;background:#594a24;border:1px solid #e3c76d;padding:3px 6px;border-radius:4px;text-align:center}#limit b{display:block;font-size:17px}
+#graph{height:29px;margin-top:5px;border-left:1px solid #a8c3d5;border-bottom:1px solid #a8c3d5;background:repeating-linear-gradient(0deg,transparent 0 9px,#ffffff20 10px),repeating-linear-gradient(90deg,transparent 0 28px,#ffffff18 29px);position:relative}#graph:after{content:"";position:absolute;left:0;right:0;top:52%;height:2px;background:#71d9ed}
+#notchline{display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-top:4px}#neutral{padding:5px 8px;background:#70d5e8;color:#06202a}
+#bottom{position:absolute;right:6px;bottom:calc(env(safe-area-inset-bottom) + 6px);display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;max-width:55vw}.misc{font-size:10px;padding:7px 6px}.dooropen{background:#176d4b}.doorclose{background:#8a5523}
+#toast{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);display:none;background:#071827ed;border:1px solid #9bbbd0;border-radius:6px;padding:7px 11px;font-size:11px;white-space:nowrap;max-width:90vw}
+#setup,#pause{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:14px;background:linear-gradient(145deg,#071321,#19415a)}.card{width:min(460px,100%);max-height:96%;overflow:auto;background:#0c2033;border:1px solid #789db7;border-radius:13px;padding:17px;box-shadow:0 12px 35px #0008}h1{font-size:20px;margin:0 0 5px}.muted{font-size:11px;color:#b7ccdc;line-height:1.55}.field{margin:10px 0}.field label{display:block;font-size:12px;color:#bfd5e5;margin-bottom:5px}select{width:100%;padding:9px;border-radius:6px;background:#142f48;color:white;border:1px solid #799ab1}.primary{width:100%;padding:12px;margin-top:8px;background:#1598b9;color:#031923;border:0;font-size:15px}
+#pause{display:none;background:#0009}.pausecard{text-align:center}.pausecard button{width:100%;padding:10px;margin-top:7px}
+@media(max-height:430px){.lever{height:29px;width:42px;font-size:13px}#speed{font-size:27px}#graph{height:21px}#meter{width:174px}#power,#brakes{gap:2px}.cap{font-size:9px}}
+</style></head><body><div id="app">
+<canvas id="scene"></canvas>
+<div id="info" class="panel">現在時刻 <b id="clock">07:18:09</b><br>到着目標 <b id="eta">07:20:00</b><div id="dist">停車位置まで <b id="distance">1.20 km</b></div></div>
+<div id="nextbox" class="panel">次の停車駅<strong id="next">福島</strong><span id="dirtext">内回り</span></div>
+<div id="top"><button class="topbtn" id="view">視点<br>前方</button><button class="topbtn" id="pauseBtn">一時停止</button></div>
+<div id="power"><div class="cap">マスコン</div></div><div id="brakes"><div class="cap">ブレーキ</div></div>
+<div id="meter" class="panel"><div id="speedline"><div id="speed">0<small> km/h</small></div><div id="limit">制限<b id="lim">90</b></div></div><div id="graph"></div><div id="notchline"><span id="notch">N　惰行</span><button id="neutral">中立 N</button></div></div>
+<div id="bottom"><button class="misc" id="horn1">弱警笛</button><button class="misc" id="horn2">強警笛</button><button class="misc" id="openDoor">ドア開</button><button class="misc" id="closeDoor">ドア閉</button></div>
+<div id="toast"></div>
+<div id="setup"><div class="card"><h1>大阪環状線 運転シミュレーター</h1><p class="muted">Safari対応版・iPhone横向き推奨 / タッチ操作</p>
+<div class="field"><label>車両</label><select id="train"><option>323系</option><option>201系</option></select></div>
+<div class="field"><label>運転開始駅</label><select id="start"><option value="0">大阪</option><option value="1">福島</option><option value="2">野田</option><option value="3">西九条</option><option value="4">弁天町</option><option value="5">大正</option><option value="6">芦原橋</option><option value="7">今宮</option><option value="8">新今宮</option><option value="9">天王寺</option><option value="10">寺田町</option><option value="11">桃谷</option><option value="12">鶴橋</option><option value="13">玉造</option><option value="14">森ノ宮</option><option value="15">大阪城公園</option><option value="16">京橋</option><option value="17">桜ノ宮</option><option value="18">天満</option></select></div>
+<div class="field"><label>進行方向</label><select id="direction"><option value="1">内回り（大阪→福島→…）</option><option value="-1">逆方向</option></select></div>
+<div class="field"><label>運転区間</label><select id="range"><option value="loop">一周</option><option value="5">次の5駅</option><option value="10">次の10駅</option></select></div>
+<button class="primary" id="startBtn">運転開始</button>
+<p class="muted" id="runtimeStatus">操作システムを読み込みました。</p><p class="muted">発車手順：ドア閉 → P1～P5で加速 → Nで惰行 → B1～B7で減速。駅に停車したらドア開。走行中はドアを開けられません。<br>※試作版のため、景色・駅間距離・車両性能は簡易再現です。Safariで開いてください。</p></div></div>
+<div id="pause"><div class="card pausecard"><h2>一時停止</h2><button id="resume">運転再開</button><button id="back">運転選択へ戻る</button></div></div>
+</div>
+<script>
+"use strict";
+const stations=["大阪","福島","野田","西九条","弁天町","大正","芦原橋","今宮","新今宮","天王寺","寺田町","桃谷","鶴橋","玉造","森ノ宮","大阪城公園","京橋","桜ノ宮","天満"];
+const km=[1.35,1.12,1.45,1.72,1.18,1.31,1.04,1.26,1.48,1.08,1.15,1.42,1.12,1.25,1.05,1.38,1.22,1.16,1.33];
+const $=id=>document.getElementById(id), canvas=$("scene"),ctx=canvas.getContext("2d");
+let idx=0,dir=1,next=1,remaining=19,dist=1.2,speed=0,power=0,brake=0,emergency=false,doorsOpen=true,active=false,paused=false,view=0,clock=7*3600+18*60+9,eta=0,limit=90,last=0,raf=0,toastTimer=0,scenePhase=0,trainName="323系";
+
+function toast(msg){$("toast").textContent=msg;$("toast").style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").style.display="none",1900)}
+function timeText(v){v=Math.floor(v)%86400;return [Math.floor(v/3600),Math.floor(v%3600/60),v%60].map(n=>String(n).padStart(2,"0")).join(":")}
+function setSegment(){next=(idx+dir+stations.length)%stations.length;const seg=dir===1?idx:(idx-1+stations.length)%stations.length;dist=km[seg];limit=(idx%4===0)?90:100;eta=clock+Math.max(90,dist*90)}
+function updateControls(){
+ document.querySelectorAll("#power .lever").forEach((el,i)=>el.classList.toggle("active",power===i+1));
+ document.querySelectorAll("#brakes .lever").forEach((el,i)=>el.classList.toggle("active",brake===i+1));
+ $("eb").classList.toggle("active",emergency);
+ $("notch").textContent=emergency?"EB 非常":power?"P"+power+" 力行":brake?"B"+brake+" ブレーキ":"N 惰行";
+}
+for(let i=1;i<=5;i++){const btn=document.createElement("button");btn.className="lever";btn.textContent="P"+i;btn.addEventListener("click",()=>{if(!active||paused)return;if(doorsOpen){toast("先にドアを閉めてください");return}power=i;brake=0;emergency=false;updateControls()});$("power").appendChild(btn)}
+for(let i=1;i<=7;i++){const btn=document.createElement("button");btn.className="lever";btn.textContent="B"+i;btn.addEventListener("click",()=>{if(!active||paused)return;power=0;brake=i;emergency=false;updateControls()});$("brakes").appendChild(btn)}
+const eb=document.createElement("button");eb.id="eb";eb.className="lever";eb.textContent="EB";eb.addEventListener("click",()=>{if(!active||paused)return;power=0;brake=0;emergency=true;updateControls();toast("非常ブレーキ")});$("brakes").appendChild(eb);
+function begin(){
+ $("runtimeStatus").textContent="運転を開始しています…";
+ trainName=$("train").value;idx=Number($("start").value);dir=Number($("direction").value);
+ const r=$("range").value;remaining=r==="loop"?19:Number(r);
+ speed=0;power=0;brake=0;emergency=false;doorsOpen=true;clock=7*3600+18*60+9;scenePhase=0;
+ setSegment();active=true;paused=false;$("setup").style.display="none";$("pause").style.display="none";
+ $("openDoor").classList.add("dooropen");$("closeDoor").classList.remove("doorclose");
+ updateControls();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
+ toast(stations[idx]+"駅に停車中。ドアを閉めて発車してください");
+}
+function updateUI(){
+ $("clock").textContent=timeText(clock);$("eta").textContent=timeText(eta);$("distance").textContent=Math.max(0,dist).toFixed(2)+" km";
+ $("next").textContent=stations[next];$("dirtext").textContent=dir===1?"内回り":"逆方向";
+ $("speed").innerHTML=Math.round(speed)+'<small> km/h</small>';$("lim").textContent=limit;
+}
+function arrive(){
+ speed=0;power=0;brake=0;emergency=false;idx=next;remaining--;doorsOpen=false;
+ $("openDoor").classList.remove("dooropen");$("closeDoor").classList.remove("doorclose");updateControls();
+ if(remaining<=0){active=false;$("setup").style.display="flex";toast("運転区間終了！お疲れさまでした");return}
+ setSegment();toast(stations[idx]+"駅に停車。ドア開ボタンで乗降できます");
+}
+function tick(dt){
+ clock+=dt;
+ // Smooth, controllable acceleration/deceleration. P and B notches are deliberately distinct.
+ let acceleration=0;
+ if(emergency) acceleration=-3.0;
+ else if(brake>0) acceleration=-(0.32+brake*0.19);
+ else if(power>0) acceleration=(0.16+power*0.14);
+ else acceleration=-0.012;
+ speed=Math.max(0,Math.min(115,speed+acceleration*dt*3.6));
+ dist-=speed*dt/3600;
+ scenePhase+=speed*dt*.018;
+ if(dist<=0){
+   dist=0;
+   if(speed<=2.2){arrive()}
+   else {power=0;brake=0;toast("停車位置を通過しました。次駅まで続行します");idx=next;remaining--;if(remaining<=0){active=false;$("setup").style.display="flex"}else setSegment();updateControls()}
+ }
+}
+function frame(now){if(!active)return;const dt=Math.min(.06,Math.max(.001,(now-last)/1000));last=now;if(!paused)tick(dt);draw();updateUI();raf=requestAnimationFrame(frame)}
+$("startBtn").addEventListener("click",begin);
+$("neutral").addEventListener("click",()=>{power=0;brake=0;emergency=false;updateControls()});
+$("openDoor").addEventListener("click",()=>{if(!active||paused)return;if(speed>0.5){toast("走行中はドアを開けられません");return}doorsOpen=true;$("openDoor").classList.add("dooropen");$("closeDoor").classList.remove("doorclose");toast("ドアが開きました")});
+$("closeDoor").addEventListener("click",()=>{if(!active||paused)return;if(speed>0.5){toast("走行中です");return}doorsOpen=false;$("closeDoor").classList.add("doorclose");$("openDoor").classList.remove("dooropen");toast("ドアが閉まりました。発車できます")});
+$("horn1").addEventListener("click",()=>{if(active&&!paused)toast("♪ 弱警笛")});
+$("horn2").addEventListener("click",()=>{if(active&&!paused)toast("♪♪ 強警笛")});
+$("view").addEventListener("click",()=>{view=1-view;$("view").innerHTML=view?"視点<br>運転台":"視点<br>前方"});
+$("pauseBtn").addEventListener("click",()=>{if(active){paused=true;$("pause").style.display="flex"}});
+$("resume").addEventListener("click",()=>{paused=false;$("pause").style.display="none";last=performance.now()});
+$("back").addEventListener("click",()=>{active=false;paused=false;cancelAnimationFrame(raf);$("pause").style.display="none";$("setup").style.display="flex"});
+function resize(){canvas.width=Math.floor(innerWidth*devicePixelRatio);canvas.height=Math.floor(innerHeight*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+addEventListener("resize",resize);resize();
+function draw(){
+ const w=innerWidth,h=innerHeight,hy=h*.42;ctx.clearRect(0,0,w,h);
+ const sky=ctx.createLinearGradient(0,0,0,hy);sky.addColorStop(0,"#83b7d5");sky.addColorStop(1,"#dce8e9");ctx.fillStyle=sky;ctx.fillRect(0,0,w,hy);
+ ctx.fillStyle="#819c78";ctx.fillRect(0,hy,w,h-hy);
+ // Trackside buildings and trees, with perspective scaling and scrolling.
+ for(let side=0;side<2;side++)for(let i=0;i<9;i++){
+  let z=((i/9+scenePhase*.11)%1);let y=hy+z*z*(h-hy),x=w/2+(side?1:-1)*z*w*.58,bw=15+z*90,bh=18+z*78;
+  ctx.fillStyle=i%2?"#c3cbc9":"#d6d2c7";ctx.fillRect(side?x:x-bw,y-bh,bw,bh);
+  ctx.fillStyle="#637d87";for(let k=0;k<3;k++)ctx.fillRect((side?x+3:x-bw+4)+k*(bw/4),y-bh+6,Math.max(2,bw/12),Math.max(3,bh/9));
+ }
+ // Ballast and rails.
+ ctx.fillStyle="#514e48";ctx.beginPath();ctx.moveTo(w/2,hy);ctx.lineTo(w*.25,h);ctx.lineTo(w*.75,h);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#777166";ctx.beginPath();ctx.moveTo(w/2,hy);ctx.lineTo(w*.32,h);ctx.lineTo(w*.68,h);ctx.closePath();ctx.fill();
+ for(let i=0;i<24;i++){let z=((i/24+scenePhase*.35)%1),y=hy+z*z*(h-hy),half=z*w*.18;ctx.strokeStyle="#c4c8c3";ctx.lineWidth=1+z*4;ctx.beginPath();ctx.moveTo(w/2-half,y);ctx.lineTo(w/2+half,y);ctx.stroke()}
+ ctx.strokeStyle="#3f4546";ctx.lineWidth=2;for(let side of [-1,1]){ctx.beginPath();ctx.moveTo(w/2+side*w*.018,hy);ctx.lineTo(w/2+side*w*.19,h);ctx.stroke()}
+ // Overhead catenary.
+ ctx.strokeStyle="#566b70";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w*.5,hy);ctx.lineTo(w*.5,h*.13);ctx.moveTo(w*.32,h*.24);ctx.lineTo(w*.68,h*.24);ctx.stroke();
+ if(view){ctx.fillStyle="#111d29";ctx.fillRect(w*.31,h*.82,w*.38,h*.18);ctx.fillStyle="#314b5c";ctx.fillRect(w*.43,h*.84,w*.14,h*.07);ctx.fillStyle="#e6f3f8";ctx.font="12px sans-serif";ctx.fillText(trainName+" 運転台",w*.445,h*.89)}
+ // Door indicator / stop status.
+ if(doorsOpen&&speed<.1){ctx.fillStyle="#0c6a4b";ctx.fillRect(w*.43,h*.49,w*.14,4)}
+}
+</script></body></html>
